@@ -1,0 +1,19 @@
+{
+    "name": "r8edge/imagemap",
+    "autoload": {
+        "psr-4": {
+            "R8edge\\Imagemap\\": "src"
+        }
+    },
+    "extra": {
+        "statamic": {
+            "name": "Imagemap",
+            "description": "Imagemap addon"
+        },
+        "laravel": {
+            "providers": [
+                "R8edge\\Imagemap\\ServiceProvider"
+            ]
+        }
+    }
+}
