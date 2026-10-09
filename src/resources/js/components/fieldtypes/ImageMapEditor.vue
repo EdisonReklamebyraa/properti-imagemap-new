@@ -8,9 +8,19 @@
                 class="w-1/2 mr-2 assets-fieldtype"
             >
                 <div slot-scope="{ meta, value, loading }">
-                    <label class="publish-field-label mb-1"><span class="cursor-pointer">Image</span></label>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="publish-field-label"><span class="cursor-pointer">Image</span></label>
+                        <button
+                            v-if="hasImages && !replacing"
+                            type="button"
+                            class="btn btn-xs"
+                            @click="replacing = true"
+                            v-html="__('Replace image')"
+                        ></button>
+                    </div>
                     <assets-fieldtype
                         v-if="!loading"
+                        :key="(value || []).join(',')"
                         :config="{
                             container: config.container,
                             mode: 'grid',
@@ -64,6 +74,40 @@
                 </div>
             </publish-field-meta>
         </div>
+
+        <publish-field-meta
+            v-if="replacing"
+            :config="{ type: 'assets' }"
+            :initial-value="[]"
+            :initial-meta="{ container: config.container }"
+            class="assets-fieldtype mt-4"
+        >
+            <div slot-scope="{ meta, value, loading }" class="p-4 border rounded bg-grey-10 dark:bg-dark-600">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="publish-field-label" v-html="__('Pick the image to use instead')"></label>
+                    <button type="button" class="text-2xs text-grey hover:underline" @click="replacing = false" v-html="__('Cancel')"></button>
+                </div>
+                <p class="text-2xs text-grey mb-2" v-html="__('The polygons already drawn will stay where they are.')"></p>
+                <assets-fieldtype
+                    v-if="!loading"
+                    :config="{
+                        container: config.container,
+                        mode: 'grid',
+                        allow_uploads: true,
+                        max_files: 1,
+                        type: 'assets',
+                        display: 'assets',
+                        component: 'assets',
+                        handle: 'assets',
+                    }"
+                    :value="value"
+                    :meta="meta"
+                    handle="replacement"
+                    @input="onReplacementPicked"
+                />
+            </div>
+        </publish-field-meta>
+
         <div v-if="!loading" class="imagemapeditor mx-auto w-full mt-4">
             <label class="publish-field-label mb-1"><span class="cursor-pointer" v-html="__('Editor')"></span></label>
             <div class="flex">
@@ -147,10 +191,15 @@ export default {
             polygons: [],
             images: [],
             selectedImage: null,
+            replacing: false,
         };
     },
 
     computed: {
+        hasImages() {
+            return (this.value.images || []).length > 0;
+        },
+
         entriesWithMeta() {
             return this.value.entries.map((entryId) => this.entryMeta.find((e) => e.id === entryId));
         },
@@ -158,10 +207,11 @@ export default {
 
     methods: {
         onImageUploaded(data) {
-            this.update({
-                ...this.value,
-                images: data
-            });
+            const previousIds = this.value.images || [];
+            const previousImages = this.images;
+
+            const removed = previousIds.filter(id => !data.includes(id));
+            const added = data.filter(id => !previousIds.includes(id));
 
             let images = [];
             const self = this;
@@ -170,10 +220,93 @@ export default {
                     images.push(response[0]);
                 });
 
+                let items = self.value.items || [];
+
+                // One image swapped for another: keep the polygons that are already drawn by
+                // moving them onto the new assetId they are keyed by. Their points are stored
+                // in the image's own pixel space, so rescale them to leave them where they are.
+                if (removed.length === 1 && added.length === 1) {
+                    const from = previousImages.find(image => image && image.id === removed[0]);
+                    const to = images.find(image => image && image.id === added[0]);
+
+                    items = items.map(item => {
+                        if (item.assetId !== removed[0]) {
+                            return item;
+                        }
+
+                        return {
+                            ...item,
+                            assetId: added[0],
+                            polygon: self.rescalePolygon(item.polygon, from, to),
+                        };
+                    });
+                }
+
+                self.update({
+                    ...self.value,
+                    images: data,
+                    items: items,
+                });
+
                 self.images = images;
-                self.selectedImage = images[0].id;
-                self.updatePolygonList();
+                self.selectedImage = images.length && images[0] ? images[0].id : null;
+
+                // The re-keyed items have to be on this.value before the list is rebuilt from
+                // it, otherwise they get regenerated empty.
+                self.$nextTick(() => {
+                    self.updatePolygonList();
+                });
             });
+        },
+
+        /**
+         * Swap the image currently open in the editor for the one just picked, leaving any
+         * other images in the field alone. Handing onImageUploaded a list where only that
+         * one entry differs is what lets it carry the polygons across.
+         */
+        onReplacementPicked(data) {
+            if (!data || data.length !== 1) {
+                return;
+            }
+
+            const replacement = data[0];
+            const images = this.value.images || [];
+            const current = this.selectedImage || images[0];
+
+            this.replacing = false;
+
+            if (!current || images.includes(replacement)) {
+                return;
+            }
+
+            this.onImageUploaded(images.map(id => (id === current ? replacement : id)));
+        },
+
+        rescalePolygon(polygon, from, to) {
+            if (!polygon) {
+                return polygon;
+            }
+
+            if (!from || !to || !from.width || !from.height || !to.width || !to.height) {
+                return polygon;
+            }
+
+            const xFactor = to.width / from.width;
+            const yFactor = to.height / from.height;
+
+            if (xFactor === 1 && yFactor === 1) {
+                return polygon;
+            }
+
+            return polygon
+                .split(' ')
+                .filter(point => point !== '')
+                .map(point => {
+                    const [x, y] = point.split(',');
+
+                    return [Math.round(x * xFactor * 100) / 100, Math.round(y * yFactor * 100) / 100].join(',');
+                })
+                .join(' ');
         },
 
         onEntriesUpdated(data) {
