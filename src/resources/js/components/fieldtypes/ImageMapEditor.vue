@@ -8,16 +8,7 @@
                 class="w-1/2 mr-2 assets-fieldtype"
             >
                 <div slot-scope="{ meta, value, loading }">
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="publish-field-label"><span class="cursor-pointer">Image</span></label>
-                        <button
-                            v-if="hasImages && !replacing"
-                            type="button"
-                            class="btn btn-xs"
-                            @click="replacing = true"
-                            v-html="__('Replace image')"
-                        ></button>
-                    </div>
+                    <label class="publish-field-label mb-1"><span class="cursor-pointer">Image</span></label>
                     <assets-fieldtype
                         v-if="!loading"
                         :key="(value || []).join(',')"
@@ -36,6 +27,52 @@
                         ref="asset"
                         @input="onImageUploaded"
                     />
+
+                    <button
+                        v-if="hasImages && !replacing"
+                        type="button"
+                        class="btn btn-xs mt-2"
+                        @click="replacing = true"
+                        v-html="__('Replace Explorer Image')"
+                    ></button>
+
+                    <publish-field-meta
+                        v-if="replacing"
+                        :config="{ type: 'assets' }"
+                        :initial-value="[]"
+                        :initial-meta="{ container: config.container }"
+                        class="assets-fieldtype block mt-2"
+                    >
+                        <div slot-scope="picker" class="p-3 border rounded">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="publish-field-label" v-html="__('Pick the image to use instead')"></label>
+                                <button
+                                    type="button"
+                                    class="btn btn-xs"
+                                    @click="replacing = false"
+                                    v-html="__('Cancel')"
+                                ></button>
+                            </div>
+                            <p class="text-2xs text-grey mb-2" v-html="__('The polygons already drawn will stay where they are.')"></p>
+                            <assets-fieldtype
+                                v-if="!picker.loading"
+                                :config="{
+                                    container: config.container,
+                                    mode: 'grid',
+                                    allow_uploads: true,
+                                    max_files: 1,
+                                    type: 'assets',
+                                    display: 'assets',
+                                    component: 'assets',
+                                    handle: 'assets',
+                                }"
+                                :value="picker.value"
+                                :meta="picker.meta"
+                                handle="replacement"
+                                @input="onReplacementPicked"
+                            />
+                        </div>
+                    </publish-field-meta>
                 </div>
             </publish-field-meta>
 
@@ -74,39 +111,6 @@
                 </div>
             </publish-field-meta>
         </div>
-
-        <publish-field-meta
-            v-if="replacing"
-            :config="{ type: 'assets' }"
-            :initial-value="[]"
-            :initial-meta="{ container: config.container }"
-            class="assets-fieldtype mt-4"
-        >
-            <div slot-scope="{ meta, value, loading }" class="p-4 border rounded bg-grey-10 dark:bg-dark-600">
-                <div class="flex items-center justify-between mb-2">
-                    <label class="publish-field-label" v-html="__('Pick the image to use instead')"></label>
-                    <button type="button" class="text-2xs text-grey hover:underline" @click="replacing = false" v-html="__('Cancel')"></button>
-                </div>
-                <p class="text-2xs text-grey mb-2" v-html="__('The polygons already drawn will stay where they are.')"></p>
-                <assets-fieldtype
-                    v-if="!loading"
-                    :config="{
-                        container: config.container,
-                        mode: 'grid',
-                        allow_uploads: true,
-                        max_files: 1,
-                        type: 'assets',
-                        display: 'assets',
-                        component: 'assets',
-                        handle: 'assets',
-                    }"
-                    :value="value"
-                    :meta="meta"
-                    handle="replacement"
-                    @input="onReplacementPicked"
-                />
-            </div>
-        </publish-field-meta>
 
         <div v-if="!loading" class="imagemapeditor mx-auto w-full mt-4">
             <label class="publish-field-label mb-1"><span class="cursor-pointer" v-html="__('Editor')"></span></label>
