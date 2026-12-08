@@ -1,5 +1,6 @@
 {
     "name": "r8edge/imagemap",
+    "license": "proprietary",
     "autoload": {
         "psr-4": {
             "R8edge\\Imagemap\\": "src"
@@ -15,5 +16,8 @@
                 "R8edge\\Imagemap\\ServiceProvider"
             ]
         }
+    },
+    "require": {
+        "statamic/cms": "^5.0"
     }
 }
