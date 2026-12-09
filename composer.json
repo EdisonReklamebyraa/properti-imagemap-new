@@ -1,23 +1,33 @@
 {
-    "name": "r8edge/imagemap",
+    "name": "properti/imagemap",
+    "description": "A Statamic fieldtype for drawing entry polygons on an image (the Properti estate explorer).",
+    "type": "statamic-addon",
     "license": "proprietary",
     "autoload": {
         "psr-4": {
-            "R8edge\\Imagemap\\": "src"
+            "Properti\\Imagemap\\": "src"
+        }
+    },
+    "require": {
+        "php": "^8.3",
+        "statamic/cms": "^6.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "pixelfear/composer-dist-plugin": true
         }
     },
     "extra": {
         "statamic": {
             "name": "Imagemap",
-            "description": "Imagemap addon"
+            "description": "Draw entry polygons on an image."
         },
         "laravel": {
             "providers": [
-                "R8edge\\Imagemap\\ServiceProvider"
+                "Properti\\Imagemap\\ServiceProvider"
             ]
         }
     },
-    "require": {
-        "statamic/cms": "^5.0"
-    }
+    "minimum-stability": "dev",
+    "prefer-stable": true
 }

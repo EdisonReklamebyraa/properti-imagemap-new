@@ -1,6 +1,6 @@
 <template>
-    <div class="m-0 p-0" :style="'height: ' + this.height + 'px'" id="templateContainer" v-if="selectedImage && imgIsReady">
-        <div class="transitionlayer relative">
+    <div class="m-0 p-0" :style="'height: ' + height + 'px'" id="templateContainer" v-if="selectedImage && imgIsReady">
+        <div ref="transitionLayer" class="transitionlayer relative">
             <div :style="backgroundStyle" class="svglayer relative">
                 <svg
                     id="svgElem"
@@ -89,7 +89,9 @@ const modes = {
 };
 Object.freeze(modes);
 
-export default Vue.extend({
+export default {
+    name: "SvgEdit",
+    emits: ["polygon-updated", "zoom-updated", "update:selected"],
     watch: {
         polygon() {
             if (!this.currentEntryId) { return; }
@@ -135,15 +137,17 @@ export default Vue.extend({
             this.setImage(this.selectedImage);
         }
     },
+    beforeUnmount() {
+        window.removeEventListener("keyup", this.keyHandler);
+    },
     mounted() {
         window.addEventListener("keyup", this.keyHandler);
         this.setImage(this.selectedImage);
         this.setPolygonCollection();
         this.setActiveObject(this.selected);
     },
-    name: "SvgEdit",
     props: {
-        images: String,
+        images: Array,
         selectedImage: String,
         zoomEnabled: Boolean,
         selected: String,
@@ -272,6 +276,11 @@ export default Vue.extend({
             this.$emit('update:selected', this.currentEntryId);
         },
         keyHandler(ev) {
+            // Don't hijack the key while someone types in a field.
+            if (ev.target.closest && ev.target.closest('input, textarea, [contenteditable]')) {
+                return;
+            }
+
             if (ev.key === "z") {
                 this.currentMode = this.Modes.BEFORE_ZOOM_MODE;
             }
@@ -372,7 +381,7 @@ export default Vue.extend({
             }
         },
         setZoomMode(mode) {
-            // const mode = ev.srcElement.getAttribute("mode");
+            // const mode = ev.target.getAttribute("mode");
             if (this.currentMode !== mode) {
                 this.currentMode = mode;
             } else {
@@ -398,16 +407,18 @@ export default Vue.extend({
             }
 
             const imageMeta = this.images.find(image => image.id === id);
-            const imgsrc = imageMeta.permalink;
+            const imgsrc = imageMeta ? imageMeta.url : '';
 
-            if (imgsrc === '') {
+            if (!imgsrc) {
                 this.img = '';
                 return;
             }
 
             let image = new Image();
             image.onload = (r) => {
-                const {offsetWidth,offsetHeight} = document.querySelector('div.transitionlayer');
+                const layer = this.$refs.transitionLayer;
+                if (!layer) return;
+                const {offsetWidth,offsetHeight} = layer;
                 this.viewBox.width = r.target.naturalWidth;
                 this.viewBox.height = r.target.naturalHeight;
                 this.viewBox.factor = this.viewBox.width / offsetWidth;
@@ -425,7 +436,7 @@ export default Vue.extend({
             this.imgIsReady = true;
         },
         addPoint(ev) {
-            const { clientWidth, clientHeight } = ev.srcElement.closest(
+            const { clientWidth, clientHeight } = ev.target.closest(
                 "div.transitionlayer"
             );
             const xFactor = this.viewBox.width / clientWidth;
@@ -442,7 +453,7 @@ export default Vue.extend({
         addIntersectingVertex(ev) {
             ev.stopPropagation();
             ev.preventDefault();
-            const { clientWidth, clientHeight } = ev.srcElement.closest(
+            const { clientWidth, clientHeight } = ev.target.closest(
                 "div.transitionlayer"
             );
             const xFactor = this.viewBox.width / clientWidth;
@@ -475,7 +486,7 @@ export default Vue.extend({
             if (this.activePoint == -1) {
                 return;
             }
-            const { clientWidth, clientHeight } = ev.srcElement.closest(
+            const { clientWidth, clientHeight } = ev.target.closest(
                 "div.transitionlayer"
             );
             const xFactor = this.viewBox.width / clientWidth;
@@ -486,7 +497,7 @@ export default Vue.extend({
             this.points = this.points.slice(0);
         },
         panViewport(ev) {
-            const { clientWidth, clientHeight } = ev.srcElement.closest(
+            const { clientWidth, clientHeight } = ev.target.closest(
                 "div.transitionlayer"
             );
             const deltaX = (ev.offsetX - this.oldOffsetX) / this.zoom;
@@ -570,7 +581,7 @@ export default Vue.extend({
             this.$emit('zoom-updated', false);
         },
         startSelectionZoom(ev) {
-            const { clientWidth, clientHeight } = ev.srcElement.closest(
+            const { clientWidth, clientHeight } = ev.target.closest(
                 "div.transitionlayer"
             );
             const xFactor = this.viewBox.width / clientWidth;
@@ -622,7 +633,7 @@ export default Vue.extend({
             this.hoveringVertex = false;
         }
     }
-});
+};
 </script>
 <style>
 .backgroundStyle {
@@ -633,12 +644,6 @@ export default Vue.extend({
     transform-origin: 0 0;
     background-repeat: no-repeat;
     background-size: contain;
-}
-button {
-    font-size: 1rem;
-}
-.foo {
-    background: yellow;
 }
 .vertex {
     fill: yellow;
@@ -663,11 +668,6 @@ button {
   transition: transform 0.25s ease;
 } */
 
-html, body {
-    margin: 0;
-    padding: 0;
-    overflow-x: hidden;
-}
 .allPolygons:hover{
     fill: rgba(128,64,0,0.5);
 }

@@ -1,8 +1,8 @@
 <?php
 
-namespace R8edge\Imagemap;
+namespace Properti\Imagemap;
 
-use R8edge\Imagemap\Fieldtypes\ImageMapEditor;
+use Properti\Imagemap\Fieldtypes\ImageMapEditor;
 use Statamic\Providers\AddonServiceProvider;
 
 class ServiceProvider extends AddonServiceProvider
@@ -11,11 +11,10 @@ class ServiceProvider extends AddonServiceProvider
         ImageMapEditor::class,
     ];
 
-    /*protected $stylesheets = [
-        __DIR__ . '../dist/css/image-map.css',
-    ]*/
-
-    protected $scripts = [
-        __DIR__ . '/../dist/js/image-map.js',
+    protected $vite = [
+        'input' => [
+            'resources/js/cp.js',
+        ],
+        'publicDirectory' => 'resources/dist',
     ];
 }

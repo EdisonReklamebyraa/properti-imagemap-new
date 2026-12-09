@@ -1,12 +1,15 @@
 <?php
 
-namespace R8edge\Imagemap\Fieldtypes;
+namespace Properti\Imagemap\Fieldtypes;
 
 use Statamic\Facades\Entry;
+use Statamic\Fields\Field;
 use Statamic\Fields\Fieldtype;
 
 class ImageMapEditor extends Fieldtype
 {
+    protected $icon = 'map-search';
+
     protected function configFieldItems(): array
     {
         return [
@@ -26,25 +29,46 @@ class ImageMapEditor extends Fieldtype
         ];
     }
 
-    /**
-     * The blank/default value.
-     *
-     * @return array
-     */
     public function defaultValue()
     {
         return [
             'entries' => [],
             'items' => [],
-            'image' => null,
+            'images' => [],
+        ];
+    }
+
+    /**
+     * Config and meta for the nested asset and entry pickers, built the way the
+     * publish form builds them for blueprint fields, so the Vue component can
+     * render them without fetching anything first.
+     */
+    public function preload()
+    {
+        $value = $this->field->value() ?? [];
+
+        $images = $this->assetsField('images')->setValue($value['images'] ?? []);
+        $replacement = $this->assetsField('replacement', ['max_files' => 1]);
+        $entries = $this->entriesField()->setValue($value['entries'] ?? []);
+
+        return [
+            'images' => [
+                'config' => $images->toPublishArray(),
+                'meta' => $images->fieldtype()->preload(),
+            ],
+            'replacement' => [
+                'config' => $replacement->toPublishArray(),
+                'meta' => $replacement->fieldtype()->preload(),
+            ],
+            'entries' => [
+                'config' => $entries->toPublishArray(),
+                'meta' => $entries->fieldtype()->preload(),
+            ],
         ];
     }
 
     /**
      * Augment the data for front-end rendering, filtering out unpublished entries.
-     *
-     * @param mixed $value
-     * @return array|mixed
      */
     public function augment($value)
     {
@@ -61,38 +85,45 @@ class ImageMapEditor extends Fieldtype
 
         $value['entries'] = array_values(array_filter(
             $value['entries'],
-            fn($id) => in_array($id, $publishedIds)
+            fn ($id) => in_array($id, $publishedIds)
         ));
 
-        if (!empty($value['items'])) {
+        if (! empty($value['items'])) {
             $value['items'] = array_values(array_filter(
                 $value['items'],
-                fn($item) => in_array($item['entryId'] ?? null, $publishedIds)
+                fn ($item) => in_array($item['entryId'] ?? null, $publishedIds)
             ));
         }
 
         return $value;
     }
 
-    /**
-     * Pre-process the data before it gets sent to the publish page.
-     *
-     * @param mixed $data
-     * @return array|mixed
-     */
     public function preProcess($data)
+    {
+        return array_merge($this->defaultValue(), is_array($data) ? $data : []);
+    }
+
+    public function process($data)
     {
         return $data;
     }
 
-    /**
-     * Process the data before it gets saved.
-     *
-     * @param mixed $data
-     * @return array|mixed
-     */
-    public function process($data)
+    private function assetsField(string $handle, array $config = []): Field
     {
-        return $data;
+        return new Field($handle, array_merge([
+            'type' => 'assets',
+            'container' => $this->config('container'),
+            'mode' => 'grid',
+            'allow_uploads' => true,
+        ], $config));
+    }
+
+    private function entriesField(): Field
+    {
+        return new Field('entries', [
+            'type' => 'entries',
+            'collections' => $this->config('collections', []),
+            'mode' => 'default',
+        ]);
     }
 }
